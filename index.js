@@ -16,19 +16,24 @@ const app = express();
 // Security middleware
 app.use(helmet());
 
-// ✅ CORS configuration (include both Netlify domains)
+// ✅ Define allowed origins (main and localhost)
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:3000',
-  'https://peppy-shortbread-ab92ca.netlify.app',
-  'https://69037084ef15cb99a96b38bd--peppy-shortbread-ab92ca.netlify.app'
+  'https://peppy-shortbread-ab92ca.netlify.app'
 ];
 
+// ✅ CORS configuration (allow all preview subdomains from Netlify)
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        /https:\/\/.*--peppy-shortbread-ab92ca\.netlify\.app$/.test(origin)
+      ) {
         callback(null, true);
       } else {
+        console.warn(`🚫 Blocked by CORS: ${origin}`);
         callback(new Error('Not allowed by CORS'));
       }
     },
@@ -40,10 +45,10 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// ✅ Rate limiting (moved below CORS)
+// ✅ Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP
+  max: 100,
   message: 'Too many requests from this IP, please try again later.',
 });
 app.use('/api', limiter);
@@ -54,7 +59,7 @@ app.use('/api/posts', require('./routes/posts'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/stats', require('./routes/stats'));
 
-// Health check endpoint
+// Health check
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
